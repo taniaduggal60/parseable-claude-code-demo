@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "Parseable": {
+      "command": "npx",
+      "args": ["-y", "@parseable/parseable-mcp-server"],
+      "env": {
+        "PARSEABLE_URL": "http://localhost:8000",
+        "PARSEABLE_API_KEY": "__KEY__",
+        "PARSEABLE_TOOL_PROFILE": "core"
+      }
+    }
+  }
+}
