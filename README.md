@@ -8,7 +8,7 @@ So I ran a small test on my laptop.
 - After 90 seconds, a new version of the payment service starts to fail.
 - Claude Code gets three read-only Parseable tools and one question from a customer.
 
-Claude Code found the cause in about 20 seconds. I ran the test two times, and both runs gave the same cause.
+Claude Code found the cause in less than 30 seconds each time. I ran the test three times, and all three runs gave the same cause.
 
 ## What is in this repo
 
@@ -18,11 +18,12 @@ Claude Code found the cause in about 20 seconds. I ran the test two times, and b
 | `queries.sh` | The SQL queries I ran to check the data by hand. |
 | `claude-code-mcp.json` | The MCP config for the Claude Code session. Put your API key in place of `__KEY__`. |
 | `runs/run1.md` | The first Claude Code run: every tool call, every query, and the full answer. |
-| `runs/run2.md` | The second Claude Code run. |
+| `runs/run2.md` | The second Claude Code run, on the same data. |
+| `runs/run3.md` | A third run, on a fresh run of the shop. 12 tool calls, same cause. |
 
 ## How to run it
 
-You need Docker, Python, Node.js, and Claude Code. I used Python 3.12.
+You need Docker, `uv`, Node.js 18 or later, Claude Code and `jq`. `uv` downloads Python 3.12 for you if your machine does not have it.
 
 **1. Start Parseable**
 
@@ -49,7 +50,7 @@ uv pip install --python .venv/bin/python \
 **3. Create a read-only role and an API key**
 
 ```bash
-curl -s -u admin:admin -X PUT http://localhost:8000/api/v1/role/shop-reader \
+curl -s -w '\nHTTP %{http_code}\n' -u admin:admin -X PUT http://localhost:8000/api/v1/role/shop-reader \
   -H 'Content-Type: application/json' \
   -d '[{"privilege":"reader","resource":{"stream":"shop-logs"}},{"privilege":"reader","resource":{"stream":"shop-traces"}}]'
 
@@ -58,11 +59,11 @@ curl -s -u admin:admin -X POST http://localhost:8000/api/prism/v1/apikeys \
   -d '{"keyName":"claude-code-demo","roles":["shop-reader"]}'
 ```
 
-The second command prints the API key. Put the key in `claude-code-mcp.json`.
+The first command prints only `HTTP 200`. The second command prints the API key. Put the key in `claude-code-mcp.json`.
 
 **4. Ask the question**
 
-Run this from an empty folder, so Claude Code cannot read `shop.py`.
+Run this from an empty folder, so Claude Code cannot read `shop.py`. Ask soon after the shop run, because the question says "a few minutes ago".
 
 ```bash
 claude -p "Customers say the Buy button started to fail a few minutes ago. Use the Parseable tools to find the root cause. Show the evidence for your answer." \
@@ -70,7 +71,9 @@ claude -p "Customers say the Buy button started to fail a few minutes ago. Use t
   --mcp-config /path/to/claude-code-mcp.json --strict-mcp-config \
   --tools "" --allowedTools "mcp__Parseable" --permission-prompts none \
   --disallowedTools "Bash" "Read" "Write" "Edit" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
-  < /dev/null > run1.json
+  < /dev/null > run1.json 2> run1.err
+
+tail -n 1 run1.json | jq -r '.result'
 ```
 
 ## What I used
@@ -86,19 +89,25 @@ claude -p "Customers say the Buy button started to fail a few minutes ago. Use t
 
 ## What I got
 
-| | Run 1 | Run 2 |
-| --- | --- | --- |
-| Tool calls | 7 | 7 |
-| Time | 19.7 s | 18.0 s |
-| Cost that Claude Code reported | $0.058 | $0.066 |
+| | Run 1 | Run 2 | Run 3 (fresh data) |
+| --- | --- | --- | --- |
+| Tool calls | 7 | 7 | 12 |
+| Time | 19.7 s | 18.0 s | 25.6 s |
+| Cost that Claude Code reported | $0.058 | $0.066 | $0.088 |
 
-Both runs said the same thing: payment 1.4.2 waits only 300 ms for the bank gateway, and many bank calls take longer than 300 ms.
+All three runs said the same thing: payment 1.4.2 waits only 300 ms for the bank gateway, and many bank calls take longer than 300 ms. The number of tool calls changes from run to run.
 
 One number in the first answer was wrong. The answer said 515 orders succeeded before the release. The real number is 355. So check the answer with your own SQL before you act on it.
 
 ## Clean up
 
 ```bash
+# Delete the API key. The key ID comes from the create response.
+curl -s -u admin:admin -X DELETE http://localhost:8000/api/prism/v1/apikeys/<keyId>
+
+# Remove the MCP server from Claude Code, if you added it with `claude mcp add`.
+claude mcp remove Parseable -s local
+
 docker stop parseable
 ```
 
