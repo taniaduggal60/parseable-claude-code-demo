@@ -93,6 +93,7 @@ tail -n 1 run1.json | jq -r '.result'
 | --- | --- | --- | --- |
 | Tool calls | 7 | 7 | 12 |
 | Time | 19.7 s | 18.0 s | 25.6 s |
+| Output tokens | 2,496 | 2,349 | 3,801 |
 | Cost that Claude Code reported | $0.058 | $0.066 | $0.088 |
 
 All three runs said the same thing: payment 1.4.2 waits only 300 ms for the bank gateway, and many bank calls take longer than 300 ms. The number of tool calls changes from run to run.

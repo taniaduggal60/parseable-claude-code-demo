@@ -1,9 +1,12 @@
 #!/bin/bash
 # SQL checks for the test run.
 # Each query goes to the Parseable query API with the user admin:admin.
-# START and END are the time window of my run. Change them for your run.
-START="2026-12-14T18:58:50Z"
-END="2026-12-14T19:02:00Z"
+# START and END are the time window. By default the queries read the last hour,
+# so run this script within one hour of the shop run.
+# For an older run, pass the window yourself. This is the window of my run:
+#   START="2026-12-14T18:58:50Z" END="2026-12-14T19:02:00Z" ./queries.sh
+START="${START:-1h}"
+END="${END:-now}"
 URL="http://localhost:8000/api/v1/query"
 
 q() {  # q <title> <sql>
