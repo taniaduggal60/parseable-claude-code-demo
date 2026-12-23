@@ -98,7 +98,9 @@ tail -n 1 run1.json | jq -r '.result'
 
 All three runs said the same thing: payment 1.4.2 waits only 300 ms for the bank gateway, and many bank calls take longer than 300 ms. The number of tool calls changes from run to run.
 
-One number in the first answer was wrong. The answer said 515 orders succeeded before the release. The real number is 355. So check the answer with your own SQL before you act on it.
+I also checked the numbers in the first answer with my own SQL. The answer said 515 orders succeeded before the release. My SQL shows that 515 is the count for the whole test. 355 orders succeeded before the release, and the other 160 succeeded after it.
+
+This does not change the root cause. But it shows why you should check the numbers yourself before you make changes to production.
 
 ## Clean up
 
